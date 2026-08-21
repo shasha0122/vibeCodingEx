@@ -91,18 +91,33 @@ def create_or_update_tutor_session():
         "summary": st.session_state.pdf_summary,
         "quiz": st.session_state.quiz,
         "chat_history": st.session_state.tutor_messages,
+        "false_quiz": st.session_state.wrong_notebook,
         "file_name": st.session_state.tutor_file_name,
         "extracted_text": st.session_state.extracted_text,
     }
     if st.session_state.tutor_session_id is None:
-        response = get_supabase().table("tutor_sessions").insert(payload).execute()
+        try:
+            response = get_supabase().table("tutor_sessions").insert(payload).execute()
+        except Exception as error:
+            if "file_name" not in str(error) and "extracted_text" not in str(error):
+                raise
+            response = get_supabase().table("tutor_sessions").insert(
+                {key: payload[key] for key in ("summary", "quiz", "chat_history", "false_quiz")}
+            ).execute()
         session_data = response.data[0]
         st.session_state.tutor_session_id = session_data["id"]
         st.query_params["session_id"] = str(session_data["id"])
     else:
-        get_supabase().table("tutor_sessions").update(payload).eq(
-            "id", st.session_state.tutor_session_id
-        ).execute()
+        try:
+            get_supabase().table("tutor_sessions").update(payload).eq(
+                "id", st.session_state.tutor_session_id
+            ).execute()
+        except Exception as error:
+            if "file_name" not in str(error) and "extracted_text" not in str(error):
+                raise
+            get_supabase().table("tutor_sessions").update(
+                {key: payload[key] for key in ("summary", "quiz", "chat_history", "false_quiz")}
+            ).eq("id", st.session_state.tutor_session_id).execute()
 
 
 def restore_tutor_session_from_url():
@@ -112,9 +127,16 @@ def restore_tutor_session_from_url():
     session_id = st.query_params.get("session_id")
     if not session_id:
         return
-    response = get_supabase().table("tutor_sessions").select(
-        "id, summary, quiz, chat_history, file_name, extracted_text"
-    ).eq("id", session_id).limit(1).execute()
+    try:
+        response = get_supabase().table("tutor_sessions").select(
+            "id, summary, quiz, chat_history, false_quiz, file_name, extracted_text"
+        ).eq("id", session_id).limit(1).execute()
+    except Exception as error:
+        if "file_name" not in str(error) and "extracted_text" not in str(error):
+            raise
+        response = get_supabase().table("tutor_sessions").select(
+            "id, summary, quiz, chat_history, false_quiz"
+        ).eq("id", session_id).limit(1).execute()
     if not response.data:
         st.warning("요청한 튜터 세션을 찾을 수 없습니다.")
         return
@@ -123,6 +145,7 @@ def restore_tutor_session_from_url():
     st.session_state.pdf_summary = session_data.get("summary")
     st.session_state.quiz = session_data.get("quiz")
     st.session_state.tutor_messages = session_data.get("chat_history") or []
+    st.session_state.wrong_notebook = session_data.get("false_quiz") or []
     st.session_state.tutor_file_name = session_data.get("file_name")
     st.session_state.extracted_text = session_data.get("extracted_text")
 
@@ -180,14 +203,14 @@ def apply_finance_style():
         """
         <style>
         :root {
-            --app-bg: #E8F0FE;
-            --surface: #FFFFFF;
-            --ink: #172033;
-            --muted: #64748B;
-            --line: #DCE6F3;
-            --blue: #6E93D6;
-            --blue-dark: #557DBF;
-            --navy: #1B3155;
+            --app-bg: var(--background-color, #E8F0FE);
+            --surface: var(--secondary-background-color, #FFFFFF);
+            --ink: var(--text-color, #172033);
+            --muted: var(--text-color, #64748B);
+            --line: var(--border-color, #DCE6F3);
+            --blue: var(--primary-color, #6E93D6);
+            --blue-dark: var(--primary-color, #557DBF);
+            --navy: var(--secondary-background-color, #1B3155);
         }
         .stApp,
         [data-testid="stAppViewContainer"],
@@ -254,6 +277,65 @@ def apply_finance_style():
         [data-testid="stTabs"] button[aria-selected="true"] {
             color: var(--blue-dark) !important;
             border-bottom-color: var(--blue) !important;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --app-bg: var(--background-color, #0F172A);
+                --surface: var(--secondary-background-color, #172033);
+                --ink: var(--text-color, #E5EDF9);
+                --muted: var(--text-color, #A9B8CE);
+                --line: var(--border-color, #33445F);
+                --blue: var(--primary-color, #789FE2);
+                --blue-dark: var(--primary-color, #91B2EB);
+                --navy: var(--secondary-background-color, #0B1220);
+            }
+            .stApp,
+            [data-testid="stAppViewContainer"],
+            [data-testid="stMainBlockContainer"],
+            [data-testid="stHeader"] {
+                background: var(--app-bg) !important;
+                color: var(--ink) !important;
+            }
+            h1, h2, h3, p, label,
+            [data-testid="stMarkdownContainer"], [data-testid="stText"],
+            .stCaption, [data-testid="stCaptionContainer"] {
+                color: var(--ink) !important;
+            }
+            [data-testid="stSidebar"] {
+                background: var(--navy) !important;
+                border-right-color: var(--line) !important;
+            }
+            div[data-testid="stForm"],
+            div[data-testid="stVerticalBlockBorderWrapper"],
+            [data-testid="stExpander"] {
+                background: var(--surface) !important;
+                border-color: var(--line) !important;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+            }
+            textarea, input, [data-baseweb="input"],
+            [data-baseweb="textarea"], [data-baseweb="select"] > div {
+                background: #202C40 !important;
+                color: var(--ink) !important;
+                border-color: var(--line) !important;
+            }
+            input::placeholder, textarea::placeholder {
+                color: #9AAAC0 !important;
+            }
+            .stButton > button, .stDownloadButton > button {
+                background: var(--blue) !important;
+                color: #0B1220 !important;
+            }
+            .stButton > button:hover, .stDownloadButton > button:hover {
+                background: var(--blue-dark) !important;
+                color: #0B1220 !important;
+            }
+            [data-testid="stTabs"] button {
+                color: var(--muted) !important;
+            }
+            [data-testid="stTabs"] button[aria-selected="true"] {
+                color: var(--blue-dark) !important;
+                border-bottom-color: var(--blue) !important;
+            }
         }
         </style>
         """,
@@ -460,6 +542,8 @@ def show_quiz(quiz):
                     st.caption("이미 오답노트에 추가된 문제입니다.")
                 elif st.button("오답노트에 추가하기", key=f"add_wrong_{index}"):
                     st.session_state.wrong_notebook.append(wrong_item)
+                    if st.session_state.tutor_session_id is not None:
+                        create_or_update_tutor_session()
                     st.success("오답노트에 추가했습니다.")
             st.caption(f"해설: {question['explanation']}")
 
@@ -517,7 +601,7 @@ def render_pdf_page():
 def render_sidebar():
     with st.sidebar:
         st.title("📝 나만의 메모장")
-        return st.radio("메뉴", ["메모", "나만의 튜터", "오답노트"])
+        return st.radio("메뉴", ["메모", "나만의 튜터"])
 
 
 # 앱 설정과 선택된 메뉴에 맞는 화면을 실행합니다.
@@ -540,7 +624,7 @@ def main():
     elif selected_menu == "나만의 튜터":
         render_tutor_page()
     else:
-        render_wrong_notebook()
+        render_memo_page()
 
 
 # 요약, 퀴즈, 질문하기 탭을 포함한 PDF 기반 나만의 튜터 화면을 표시합니다.
@@ -556,7 +640,7 @@ def render_tutor_page():
     uploaded_pdf = st.file_uploader("PDF 파일 업로드", type=["pdf"], key="tutor_pdf")
     if uploaded_pdf is None:
         if st.session_state.tutor_session_id and st.session_state.pdf_summary:
-            tabs = st.tabs(["요약", "퀴즈", "질문하기"])
+            tabs = st.tabs(["요약", "퀴즈", "질문하기", "오답노트"])
             with tabs[0]:
                 show_summary(st.session_state.pdf_summary)
             with tabs[1]:
@@ -564,6 +648,8 @@ def render_tutor_page():
                     show_quiz(st.session_state.quiz)
             with tabs[2]:
                 show_tutor_chat()
+            with tabs[3]:
+                render_wrong_notebook()
             return
         st.info("PDF 파일을 업로드해 주세요.")
         return
@@ -591,7 +677,7 @@ def render_tutor_page():
     for page_number, page_text in enumerate(page_texts, start=1):
         with st.expander(f"{page_number}페이지", expanded=False):
             st.text(page_text or "이 페이지에서 추출된 텍스트가 없습니다.")
-    tabs = st.tabs(["요약", "퀴즈", "질문하기"])
+    tabs = st.tabs(["요약", "퀴즈", "질문하기", "오답노트"])
     with tabs[0]:
         if st.session_state.pdf_summary is None:
             with st.spinner("PDF 요약을 생성하는 중입니다..."):
@@ -618,6 +704,8 @@ def render_tutor_page():
             show_quiz(st.session_state.quiz)
     with tabs[2]:
         show_tutor_chat()
+    with tabs[3]:
+        render_wrong_notebook()
 
 
 # 요약과 퀴즈 및 오답 정보를 바탕으로 사용자의 질문에 답합니다.
@@ -692,6 +780,8 @@ def render_wrong_notebook():
             st.caption(f"해설: {wrong['explanation']}")
             if st.button("오답노트에서 삭제", key=f"remove_wrong_{index}"):
                 st.session_state.wrong_notebook.pop(index)
+                if st.session_state.tutor_session_id is not None:
+                    create_or_update_tutor_session()
                 st.rerun()
 
 
