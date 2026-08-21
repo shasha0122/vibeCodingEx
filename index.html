@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>할 일 목록</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .app { width: min(100%, 540px); background: #fff; border-radius: 20px; padding: 32px; box-shadow: 0 16px 45px rgba(33, 52, 86, .12); }
+    h1 { margin: 0 0 8px; font-size: 2rem; }
+    .subtitle { margin: 0 0 24px; color: #718096; }
+    .form { display: flex; gap: 10px; margin-bottom: 24px; }
+    input { flex: 1; min-width: 0; padding: 13px 15px; border: 1px solid #d8e0ec; border-radius: 10px; font-size: 1rem; outline: none; }
+    input:focus { border-color: #5578e8; box-shadow: 0 0 0 3px rgba(85, 120, 232, .14); }
+    button { border: 0; border-radius: 10px; padding: 0 17px; font-size: .95rem; font-weight: 700; cursor: pointer; }
+    .add { color: #fff; background: #5578e8; }
+    .add:hover { background: #4266d4; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; align-items: center; gap: 11px; padding: 13px 0; border-bottom: 1px solid #edf1f6; }
+    li:last-child { border-bottom: 0; }
+    .task { flex: 1; overflow-wrap: anywhere; }
+    li.done .task { color: #98a2b3; text-decoration: line-through; }
+    .delete { padding: 7px 10px; color: #d4495c; background: #fff0f2; }
+    .delete:hover { background: #ffe0e5; }
+    .empty { padding: 28px 0 10px; color: #98a2b3; text-align: center; }
+    @media (max-width: 420px) { .app { padding: 24px 20px; } .form { flex-direction: column; } .add { padding: 12px; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>할 일 목록</h1>
+    <p class="subtitle">오늘 해야 할 일을 하나씩 정리해 보세요.</p>
+    <form class="form" id="todoForm">
+      <input id="todoInput" type="text" placeholder="할 일을 입력하세요" autocomplete="off" aria-label="할 일 입력">
+      <button class="add" type="submit">추가</button>
+    </form>
+    <ul id="todoList"></ul>
+    <p class="empty" id="emptyMessage">아직 등록된 할 일이 없습니다.</p>
+  </main>
+  <script>
+    const form = document.getElementById('todoForm');
+    const input = document.getElementById('todoInput');
+    const list = document.getElementById('todoList');
+    const emptyMessage = document.getElementById('emptyMessage');
+
+    function updateEmptyMessage() {
+      emptyMessage.hidden = list.children.length > 0;
+    }
+
+    function addTodo(text) {
+      const item = document.createElement('li');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.setAttribute('aria-label', text + ' 완료');
+      const label = document.createElement('span');
+      label.className = 'task';
+      label.textContent = text;
+      const deleteButton = document.createElement('button');
+      deleteButton.className = 'delete';
+      deleteButton.type = 'button';
+      deleteButton.textContent = '삭제';
+      deleteButton.setAttribute('aria-label', text + ' 삭제');
+
+      checkbox.addEventListener('change', () => item.classList.toggle('done', checkbox.checked));
+      deleteButton.addEventListener('click', () => { item.remove(); updateEmptyMessage(); });
+      item.append(checkbox, label, deleteButton);
+      list.appendChild(item);
+      updateEmptyMessage();
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) { input.focus(); return; }
+      addTodo(text);
+      input.value = '';
+      input.focus();
+    });
+  </script>
+</body>
+</html>
